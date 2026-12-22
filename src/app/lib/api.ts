@@ -1,7 +1,9 @@
 // Lightweight typed client for the KAIVORN backend (server/).
-// Configure the API origin with VITE_API_URL in a .env file; defaults to localhost:4000 for local dev.
+// API origin. Local dev (npm run dev): defaults to http://localhost:4000, or set VITE_API_URL in a .env file.
+// Production build: defaults to "" (same origin), because the Express server serves both the site and /api.
 
-export const API_BASE = (import.meta as any).env?.VITE_API_URL || "http://localhost:4000";
+const ENV = (import.meta as any).env ?? {};
+export const API_BASE: string = ENV.VITE_API_URL ?? (ENV.DEV ? "http://localhost:4000" : "");
 
 export class ApiError extends Error {
   status: number;

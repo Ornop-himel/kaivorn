@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Star, Camera, X, Loader2 } from "lucide-react";
 import { Link } from "react-router";
-import { reviewsApi, ApiReview, ApiError } from "../lib/api";
+import { reviewsApi, ApiReview, ApiError, API_BASE } from "../lib/api";
 import { useAuth } from "../store/AuthContext";
 
 export function ReviewsSection({ productId, rating, reviewCount }: { productId: string; rating: number; reviewCount: number }) {
@@ -142,7 +142,7 @@ export function ReviewsSection({ productId, rating, reviewCount }: { productId: 
             <p className="text-white/60 text-sm pl-11">{r.comment}</p>
             {r.photoUrl && (
               <img
-                src={`${(import.meta as any).env?.VITE_API_URL || "http://localhost:4000"}${r.photoUrl}`}
+                src={`${API_BASE}${r.photoUrl}`}
                 alt="Review"
                 className="mt-3 ml-11 w-20 h-20 object-cover border border-white/10"
               />

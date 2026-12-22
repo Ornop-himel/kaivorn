@@ -79,3 +79,6 @@
   ```
   ENDOFFILE
 echo DONE
+
+## Deploying
+See [DEPLOY.md](DEPLOY.md) for a one-service deployment guide (Render).

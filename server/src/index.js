@@ -12,6 +12,7 @@ import { ordersRouter } from "./routes/orders.js";
 import { adminRouter } from "./routes/admin.js";
 import { reviewsRouter } from "./routes/reviews.js";
 import { couponsRouter } from "./routes/coupons.js";
+import fs from "node:fs";
 import { rateLimit } from "./middleware/rateLimit.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -28,11 +29,13 @@ app.use((_req, res, next) => {
 });
 
 // CORS: restrict to your real frontend origin(s) in production, e.g. CORS_ORIGIN=https://kaivorn.com
-const corsOrigins = (process.env.CORS_ORIGIN || "*").split(",").map((s) => s.trim());
+// Unset: "*" in local dev; none in production (the site and API share one origin, so CORS isn't needed).
+const rawCors = process.env.CORS_ORIGIN ?? (process.env.NODE_ENV === "production" ? "" : "*");
+const corsOrigins = rawCors.split(",").map((s) => s.trim()).filter(Boolean);
 if (process.env.NODE_ENV === "production" && corsOrigins.includes("*")) {
   console.warn("[security] CORS_ORIGIN is '*' in production — set it to your frontend URL.");
 }
-app.use(cors({ origin: corsOrigins.includes("*") ? "*" : corsOrigins }));
+app.use(cors({ origin: corsOrigins.length === 0 ? false : corsOrigins.includes("*") ? "*" : corsOrigins }));
 app.use(express.json({ limit: "100kb" }));
 app.use(morgan("dev"));
 app.use(attachUser);
@@ -40,7 +43,12 @@ app.use(attachUser);
 // Serves uploaded review photos, e.g. GET /uploads/review-123.jpg
 app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
 
-app.get("/", (_req, res) => {
+// If the frontend has been built (npm run build), this server also serves the storefront,
+// so the whole site runs as ONE service (no CORS, one URL). Otherwise "/" shows an API notice.
+const distDir = path.join(__dirname, "..", "..", "dist");
+const hasFrontend = fs.existsSync(path.join(distDir, "index.html"));
+
+if (!hasFrontend) app.get("/", (_req, res) => {
   res.json({
     message: "KAIVORN API is running.",
     frontend: "This is the backend API only — open the storefront at http://localhost:5173",
@@ -67,6 +75,15 @@ app.use("/api/coupons", couponsRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api", reviewsRouter);
 
+if (hasFrontend) {
+  app.use(express.static(distDir, { index: false, maxAge: "1h" }));
+  // Single-page app fallback: /shop, /product/kv-001 etc. are handled by react-router in the browser.
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path.startsWith("/api") || req.path.startsWith("/uploads")) return next();
+    res.sendFile(path.join(distDir, "index.html"));
+  });
+}
+
 // 404 handler
 app.use((req, res) => {
   res.status(404).json({ error: `No route: ${req.method} ${req.path}` });
@@ -81,5 +98,5 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`KAIVORN API running on http://localhost:${PORT}`);
+  console.log(`KAIVORN API running on http://localhost:${PORT}${hasFrontend ? " (serving the built storefront too)" : ""}`);
 });

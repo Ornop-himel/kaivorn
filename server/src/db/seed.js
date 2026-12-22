@@ -141,12 +141,17 @@ function seedUsers() {
     ON CONFLICT(email) DO NOTHING
   `);
   // Set ADMIN_PASSWORD in the environment for any real deployment; "admin123" is a local-demo default only.
+  const isProd = process.env.NODE_ENV === "production";
+  if (isProd && !process.env.ADMIN_PASSWORD) {
+    throw new Error("Set ADMIN_PASSWORD in the environment before seeding in production (the default demo password is not allowed).");
+  }
   const adminPassword = process.env.ADMIN_PASSWORD || "admin123";
   const adminHash = bcrypt.hashSync(adminPassword, 10);
   const demoHash = bcrypt.hashSync("password123", 10);
   insert.run("KAIVORN Admin", "admin@kaivorn.com", adminHash, "admin");
-  if (process.env.NODE_ENV !== "production") insert.run("Demo Customer", "demo@kaivorn.com", demoHash, "customer"); // no public demo account in production
-  console.log(`Seeded users: admin@kaivorn.com / ${process.env.ADMIN_PASSWORD ? "(your ADMIN_PASSWORD)" : "admin123"}, demo@kaivorn.com / password123`);
+  // Demo customer account: always locally; in production only if SEED_DEMO_USER=true (handy for recruiters to try the site).
+  if (!isProd || process.env.SEED_DEMO_USER === "true") insert.run("Demo Customer", "demo@kaivorn.com", demoHash, "customer");
+  console.log(`Seeded admin@kaivorn.com${process.env.ADMIN_PASSWORD ? " (password from ADMIN_PASSWORD)" : " / admin123"}${!isProd || process.env.SEED_DEMO_USER === "true" ? ", demo@kaivorn.com / password123" : ""}`);
 }
 
 function resetRatingsWithoutRealReviews() {
